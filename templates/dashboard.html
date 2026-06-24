@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="dashboard-container">
+
+  <div class="dash-header">
+    <div>
+      <h2 class="dash-title">{{ battery_name }}</h2>
+      <div class="dash-sub">Battery Intelligence Dashboard</div>
+    </div>
+    <div class="dash-actions">
+      <a href="/report/{{ pred_id }}" class="action-btn pdf-btn">📄 Download PDF</a>
+      <a href="/history" class="action-btn">📋 History</a>
+      <a href="/" class="action-btn">🔄 New Scan</a>
+      <div class="dash-status"><span class="status-dot pulse"></span> Live Analysis</div>
+    </div>
+  </div>
+
+  <!-- Metric Cards -->
+  <div class="metrics-row">
+
+    <div class="metric-card fade-in-up" style="animation-delay:.0s">
+      <div class="metric-icon">🔋</div>
+      <div class="metric-label">Battery Health (SOH)</div>
+      <div class="gauge-wrap">
+        <canvas id="sohGauge" width="160" height="100"></canvas>
+        <div class="gauge-val" id="gaugeVal">0%</div>
+      </div>
+      {% if soh > 80 %}<div class="health-badge good">● Good</div>
+      {% elif soh > 60 %}<div class="health-badge moderate">● Moderate</div>
+      {% else %}<div class="health-badge critical">● Critical</div>{% endif %}
+    </div>
+
+    <div class="metric-card fade-in-up" style="animation-delay:.1s">
+      <div class="metric-icon">⚡</div>
+      <div class="metric-label">Remaining Useful Life</div>
+      <div class="metric-value count-up" data-target="{{ rul }}">0</div>
+      <div class="metric-unit">cycles</div>
+      <div class="metric-bar-wrap">
+        <div class="metric-bar" style="--bar-width:{{ (rul/1500*100)|round }}%;--bar-color:#00c6ff"></div>
+      </div>
+    </div>
+
+    <div class="metric-card fade-in-up" style="animation-delay:.2s">
+      <div class="metric-icon">💰</div>
+      <div class="metric-label">Estimated Resale Value</div>
+      <div class="price-prefix">₹</div>
+      <div class="metric-value count-up-price" data-target="{{ price }}">0</div>
+      <div class="price-change {{ 'loss' if price_change > 0 else 'gain' }}">
+        {{ '▼' if price_change > 0 else '▲' }} ₹{{ price_change|abs|round(0)|int }} {{ 'below' if price_change > 0 else 'above' }} base
+      </div>
+    </div>
+
+    <div class="metric-card fade-in-up" style="animation-delay:.3s">
+      <div class="metric-icon">⚠</div>
+      <div class="metric-label">Health Alert</div>
+      <div class="alert-text">{{ alert }}</div>
+      <div class="temp-badge">{{ temp_warning }}</div>
+    </div>
+
+  </div>
+
+  <!-- Detail Row -->
+  <div class="detail-row">
+    <div class="detail-card fade-in-up" style="animation-delay:.4s">
+      <div class="detail-header"><span>🚨</span><h5>Recent Alerts</h5></div>
+      <ul class="alert-list">
+        <li class="alert-item"><span class="alert-dot"></span>{{ alert }}</li>
+        <li class="alert-item"><span class="alert-dot temp"></span>{{ temp_warning }}</li>
+        {% if soh < 60 %}<li class="alert-item critical-item"><span class="alert-dot red"></span>Battery degradation detected</li>{% endif %}
+        {% if rul < 200 %}<li class="alert-item critical-item"><span class="alert-dot red"></span>Low remaining battery life — replace soon</li>{% endif %}
+      </ul>
+    </div>
+    <div class="detail-card temp-card fade-in-up" style="animation-delay:.5s">
+      <div class="detail-header"><span>🌡</span><h5>Temperature Status</h5></div>
+      <div class="temp-display">
+        <div class="temp-circle"><span class="temp-val">{{ temperature }}°C</span></div>
+        <div class="temp-status">{{ temp_warning }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RUL Chart -->
+  <div class="chart-card fade-in-up" style="animation-delay:.6s">
+    <div class="chart-header">
+      <span>📊</span><h4>RUL Trend Analysis</h4>
+      <span class="chart-tag">Projected Degradation</span>
+    </div>
+    <div class="chart-wrap"><canvas id="rulChart"></canvas></div>
+  </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+// Count-up
+function countUp(el, target, dur=1400) {
+  const start = performance.now();
+  const update = now => {
+    const p = Math.min((now-start)/dur, 1);
+    const ease = 1-Math.pow(1-p,4);
+    el.textContent = Math.floor(ease*target).toLocaleString();
+    if(p<1) requestAnimationFrame(update);
+    else el.textContent = parseFloat(target).toFixed(2);
+  };
+  requestAnimationFrame(update);
+}
+document.querySelectorAll('.count-up').forEach(el => countUp(el, parseFloat(el.dataset.target)));
+document.querySelectorAll('.count-up-price').forEach(el => countUp(el, parseFloat(el.dataset.target), 1800));
+
+// SOH Gauge (semicircle)
+const sohVal = {{ soh }};
+const gCanvas = document.getElementById('sohGauge');
+const gCtx = gCanvas.getContext('2d');
+const gVal = document.getElementById('gaugeVal');
+let currentAngle = 0;
+const targetAngle = (sohVal / 100) * Math.PI;
+const color = sohVal > 80 ? '#22c55e' : (sohVal > 60 ? '#facc15' : '#ef4444');
+
+function drawGauge(angle) {
+  gCtx.clearRect(0, 0, 160, 100);
+  // Background arc
+  gCtx.beginPath(); gCtx.arc(80,90,65,Math.PI,0,false);
+  gCtx.strokeStyle='rgba(255,255,255,0.08)'; gCtx.lineWidth=12; gCtx.stroke();
+  // Value arc
+  gCtx.beginPath(); gCtx.arc(80,90,65,Math.PI,Math.PI+angle,false);
+  gCtx.strokeStyle=color; gCtx.lineWidth=12;
+  gCtx.shadowBlur=12; gCtx.shadowColor=color; gCtx.stroke();
+  gCtx.shadowBlur=0;
+  // Text
+  const pct = Math.round((angle/Math.PI)*100);
+  gVal.textContent = pct + '%';
+  gVal.style.color = color;
+}
+function animGauge() {
+  if(currentAngle < targetAngle) {
+    currentAngle = Math.min(currentAngle+0.035, targetAngle);
+    drawGauge(currentAngle);
+    requestAnimationFrame(animGauge);
+  } else drawGauge(targetAngle);
+}
+setTimeout(animGauge, 300);
+
+// Line chart
+const rulTrend = {{ rul_trend }};
+const c2 = document.getElementById('rulChart').getContext('2d');
+const grad = c2.createLinearGradient(0,0,0,300);
+grad.addColorStop(0,'rgba(34,197,94,0.45)');
+grad.addColorStop(1,'rgba(34,197,94,0.01)');
+
+new Chart(document.getElementById('rulChart'), {
+  type:'line',
+  data:{
+    labels:['T-5','T-4','T-3','T-2','T-1','Now'],
+    datasets:[{
+      label:'RUL (cycles)', data:rulTrend,
+      borderColor:'#22c55e', backgroundColor:grad,
+      borderWidth:3, fill:true, tension:0.45,
+      pointBackgroundColor:'#22c55e', pointBorderColor:'#0f1117',
+      pointBorderWidth:2, pointRadius:6, pointHoverRadius:9
+    }]
+  },
+  options:{
+    animation:{duration:1500, easing:'easeInOutQuart'},
+    responsive:true,
+    plugins:{
+      legend:{labels:{color:'#e2e8f0', font:{family:'Rajdhani',size:13}}},
+      tooltip:{backgroundColor:'rgba(15,17,23,0.95)', borderColor:'rgba(34,197,94,0.4)',
+        borderWidth:1, titleColor:'#22c55e', bodyColor:'#e2e8f0', padding:12,
+        callbacks:{label:c=>' '+c.parsed.y.toFixed(1)+' cycles remaining'}}
+    },
+    scales:{
+      x:{ticks:{color:'#94a3b8',font:{family:'Rajdhani'}}, grid:{color:'rgba(255,255,255,0.05)'}},
+      y:{ticks:{color:'#94a3b8',font:{family:'Rajdhani'}}, grid:{color:'rgba(255,255,255,0.05)'}}
+    }
+  }
+});
+
+// Fade in observer
+const obs = new IntersectionObserver(e=>e.forEach(x=>{if(x.isIntersecting)x.target.classList.add('visible')}),{threshold:.1});
+document.querySelectorAll('.fade-in-up').forEach(el=>obs.observe(el));
+</script>
+{% endblock %}

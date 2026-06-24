@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="dashboard-container">
+
+  <div class="dash-header">
+    <div>
+      <h2 class="dash-title">Compare Batteries</h2>
+      <div class="dash-sub">Side-by-side battery analysis</div>
+    </div>
+  </div>
+
+  <div class="compare-selectors fade-in-up visible">
+    <div class="compare-select-wrap">
+      <label>Battery A</label>
+      <select id="selA" class="compare-select">
+        <option value="">— Select battery —</option>
+        {% for p in predictions %}
+        <option value="{{ p.id }}" data-soh="{{ p.soh }}" data-rul="{{ p.rul }}" data-price="{{ p.price }}" data-alert="{{ p.alert }}" data-name="{{ p.battery_name }}" data-date="{{ p.created_at.strftime('%d %b %Y') }}">
+          {{ p.battery_name }} — {{ p.created_at.strftime('%d %b %Y') }}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="compare-vs">⚖</div>
+    <div class="compare-select-wrap">
+      <label>Battery B</label>
+      <select id="selB" class="compare-select">
+        <option value="">— Select battery —</option>
+        {% for p in predictions %}
+        <option value="{{ p.id }}" data-soh="{{ p.soh }}" data-rul="{{ p.rul }}" data-price="{{ p.price }}" data-alert="{{ p.alert }}" data-name="{{ p.battery_name }}" data-date="{{ p.created_at.strftime('%d %b %Y') }}">
+          {{ p.battery_name }} — {{ p.created_at.strftime('%d %b %Y') }}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+
+  <div id="compareResult" style="display:none">
+    <div class="compare-grid">
+      <div class="compare-card" id="cardA">
+        <div class="compare-name" id="nameA">—</div>
+        <div class="compare-date" id="dateA">—</div>
+        <div class="compare-metrics" id="metricsA"></div>
+      </div>
+      <div class="compare-winner" id="winnerBox">Select both batteries</div>
+      <div class="compare-card" id="cardB">
+        <div class="compare-name" id="nameB">—</div>
+        <div class="compare-date" id="dateB">—</div>
+        <div class="compare-metrics" id="metricsB"></div>
+      </div>
+    </div>
+    <div class="chart-card" style="margin-top:24px">
+      <div class="chart-header"><span>📊</span><h4>Side-by-Side Comparison</h4></div>
+      <div class="chart-wrap"><canvas id="compareChart"></canvas></div>
+    </div>
+  </div>
+
+  {% if not predictions %}
+  <div class="empty-state fade-in-up visible">
+    <div class="empty-icon">⚖</div>
+    <h3>No predictions to compare</h3>
+    <p>Run at least two battery scans first.</p>
+    <a href="/" class="predict-btn" style="display:inline-flex;margin-top:20px;">⚡ Start Scanning</a>
+  </div>
+  {% endif %}
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+let compareChart = null;
+
+function getOpt(sel) {
+  return sel.options[sel.selectedIndex];
+}
+
+function renderMetrics(el, opt) {
+  const soh = parseFloat(opt.dataset.soh);
+  const color = soh > 80 ? '#22c55e' : (soh > 60 ? '#facc15' : '#ef4444');
+  el.innerHTML = `
+    <div class="cm-row"><span>SOH</span><span style="color:${color};font-weight:700">${soh}%</span></div>
+    <div class="cm-row"><span>RUL</span><span>${parseFloat(opt.dataset.rul).toFixed(0)} cycles</span></div>
+    <div class="cm-row"><span>Value</span><span>₹ ${parseInt(opt.dataset.price).toLocaleString()}</span></div>
+    <div class="cm-row"><span>Status</span><span class="alert-mini">${opt.dataset.alert}</span></div>
+  `;
+}
+
+function updateCompare() {
+  const selA = document.getElementById('selA');
+  const selB = document.getElementById('selB');
+  if (!selA.value || !selB.value) return;
+
+  const optA = getOpt(selA), optB = getOpt(selB);
+  document.getElementById('compareResult').style.display = 'block';
+  document.getElementById('nameA').textContent = optA.dataset.name;
+  document.getElementById('dateA').textContent = optA.dataset.date;
+  document.getElementById('nameB').textContent = optB.dataset.name;
+  document.getElementById('dateB').textContent = optB.dataset.date;
+  renderMetrics(document.getElementById('metricsA'), optA);
+  renderMetrics(document.getElementById('metricsB'), optB);
+
+  const sohA = parseFloat(optA.dataset.soh), sohB = parseFloat(optB.dataset.soh);
+  const winner = document.getElementById('winnerBox');
+  if (sohA > sohB) {
+    winner.textContent = '🏆 Battery A is healthier';
+    winner.style.color = '#22c55e';
+  } else if (sohB > sohA) {
+    winner.textContent = '🏆 Battery B is healthier';
+    winner.style.color = '#22c55e';
+  } else {
+    winner.textContent = '🤝 Equal health';
+    winner.style.color = '#facc15';
+  }
+
+  if (compareChart) compareChart.destroy();
+  compareChart = new Chart(document.getElementById('compareChart'), {
+    type: 'bar',
+    data: {
+      labels: ['SOH (%)', 'RUL (cycles/10)', 'Value (₹/1000)'],
+      datasets: [
+        { label: optA.dataset.name, data: [sohA, parseFloat(optA.dataset.rul)/10, parseFloat(optA.dataset.price)/1000], backgroundColor: 'rgba(0,198,255,0.7)', borderColor:'#00c6ff', borderWidth:1, borderRadius:6 },
+        { label: optB.dataset.name, data: [sohB, parseFloat(optB.dataset.rul)/10, parseFloat(optB.dataset.price)/1000], backgroundColor: 'rgba(34,197,94,0.7)', borderColor:'#22c55e', borderWidth:1, borderRadius:6 }
+      ]
+    },
+    options: {
+      responsive:true, animation:{duration:900},
+      plugins:{ legend:{labels:{color:'#e2e8f0',font:{family:'Rajdhani',size:13}}},
+        tooltip:{backgroundColor:'rgba(15,17,23,0.95)',titleColor:'#00c6ff',bodyColor:'#e2e8f0',padding:10,borderColor:'rgba(0,198,255,0.3)',borderWidth:1}},
+      scales:{x:{ticks:{color:'#94a3b8'},grid:{color:'rgba(255,255,255,0.05)'}},y:{ticks:{color:'#94a3b8'},grid:{color:'rgba(255,255,255,0.05)'},beginAtZero:true}}
+    }
+  });
+}
+
+document.getElementById('selA').addEventListener('change', updateCompare);
+document.getElementById('selB').addEventListener('change', updateCompare);
+</script>
+{% endblock %}

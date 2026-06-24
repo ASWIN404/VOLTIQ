@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>VOLTIQ — EV Battery Intelligence</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --g:#22c55e; --c:#00c6ff; --b:#0072ff;
+      --y:#facc15; --r:#ef4444;
+      --fh:'Orbitron',sans-serif; --fb:'Rajdhani',sans-serif;
+    }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+    html,body{width:100%;height:100%;overflow:hidden;background:#000;color:#e2e8f0;font-family:var(--fb);}
+
+    /* bg canvas */
+    #bg{position:fixed;inset:0;z-index:0;}
+    #scanlines{position:fixed;inset:0;z-index:1;pointer-events:none;background:repeating-linear-gradient(to bottom,transparent 0,transparent 2px,rgba(0,0,0,0.07) 2px,rgba(0,0,0,0.07) 4px);}
+
+    /* app shell */
+    #app{position:fixed;inset:0;z-index:3;display:flex;flex-direction:column;}
+
+    /* topbar */
+    #topbar{
+      display:flex;align-items:center;justify-content:space-between;
+      padding:0 32px;height:60px;flex-shrink:0;
+      background:rgba(0,0,0,0.55);backdrop-filter:blur(20px);
+      border-bottom:1px solid rgba(0,198,255,0.1);
+    }
+    .brand{display:flex;align-items:center;gap:10px;text-decoration:none;}
+    .brand-bolt{font-size:20px;filter:drop-shadow(0 0 8px var(--c));animation:bp 2s ease-in-out infinite;}
+    @keyframes bp{0%,100%{filter:drop-shadow(0 0 6px var(--c))}50%{filter:drop-shadow(0 0 18px var(--c))}}
+    .brand-name{font-family:var(--fh);font-size:16px;font-weight:900;letter-spacing:3px;background:linear-gradient(90deg,var(--c),var(--g));-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+    .top-links{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+    .tl{padding:6px 14px;border-radius:25px;font-family:var(--fb);font-size:12px;font-weight:600;text-decoration:none;letter-spacing:.5px;transition:all .2s;border:1px solid rgba(255,255,255,0.1);color:#94a3b8;background:rgba(255,255,255,0.03);}
+    .tl:hover{border-color:var(--c);color:var(--c);background:rgba(0,198,255,0.08);transform:translateY(-2px);}
+    .tl.solid{background:linear-gradient(45deg,var(--c),var(--b));color:white;border:none;}
+    .tl.solid:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,114,255,.4);color:white;}
+
+    /* main center */
+    #main{flex:1;display:flex;align-items:center;justify-content:center;padding:20px;}
+
+    /* hero */
+    .hero{display:flex;flex-direction:column;align-items:center;text-align:center;max-width:700px;}
+
+    .badge{display:inline-flex;align-items:center;gap:8px;padding:5px 16px;border-radius:20px;background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.3);color:var(--g);font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;margin-bottom:24px;animation:fu .7s ease both;}
+    .bdot{width:6px;height:6px;border-radius:50%;background:var(--g);animation:bl 1.5s ease-in-out infinite;}
+    @keyframes bl{0%,100%{box-shadow:0 0 0 0 rgba(34,197,94,.5)}50%{box-shadow:0 0 0 5px rgba(34,197,94,0)}}
+
+    .hero-title{font-family:var(--fh);font-weight:900;line-height:1.05;letter-spacing:1px;margin-bottom:18px;animation:fu .7s ease .1s both;}
+    .hl1{display:block;font-size:clamp(28px,5vw,58px);color:white;}
+    .hl2{display:block;font-size:clamp(28px,5vw,58px);background:linear-gradient(90deg,var(--c),var(--g),var(--c));background-size:200%;-webkit-background-clip:text;-webkit-text-fill-color:transparent;animation:fu .7s ease .1s both,sh 4s linear infinite;}
+    @keyframes sh{0%{background-position:0%}100%{background-position:200%}}
+
+    .hero-sub{font-size:clamp(14px,1.8vw,17px);color:#94a3b8;max-width:500px;line-height:1.8;margin-bottom:32px;animation:fu .7s ease .2s both;}
+
+    /* main CTA buttons */
+    .hero-btns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-bottom:44px;animation:fu .7s ease .3s both;}
+    .hbtn{display:inline-flex;align-items:center;gap:8px;padding:13px 32px;border-radius:10px;font-family:var(--fh);font-size:13px;font-weight:700;letter-spacing:.8px;text-decoration:none;transition:all .25s;}
+    .hbtn-primary{background:linear-gradient(45deg,var(--c),var(--b));color:white;border:none;}
+    .hbtn-primary:hover{transform:translateY(-3px);box-shadow:0 10px 36px rgba(0,114,255,.5);color:white;}
+    .hbtn-secondary{border:1px solid rgba(255,255,255,0.15);color:#e2e8f0;background:rgba(255,255,255,0.05);}
+    .hbtn-secondary:hover{border-color:var(--c);color:var(--c);background:rgba(0,198,255,0.08);transform:translateY(-3px);}
+
+    /* page nav buttons */
+    .page-nav{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:40px;animation:fu .7s ease .4s both;}
+    .pnav{display:inline-flex;align-items:center;gap:7px;padding:9px 18px;border-radius:10px;font-family:var(--fb);font-size:13px;font-weight:600;text-decoration:none;letter-spacing:.4px;transition:all .25s;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.09);color:#94a3b8;}
+    .pnav:hover{transform:translateY(-3px);color:white;}
+    .pnav.green:hover{border-color:var(--g);background:rgba(34,197,94,0.08);color:var(--g);box-shadow:0 6px 20px rgba(34,197,94,0.15);}
+    .pnav.cyan:hover{border-color:var(--c);background:rgba(0,198,255,0.08);color:var(--c);box-shadow:0 6px 20px rgba(0,198,255,0.15);}
+    .pnav.yellow:hover{border-color:var(--y);background:rgba(250,204,21,0.08);color:var(--y);box-shadow:0 6px 20px rgba(250,204,21,0.15);}
+    .pnav.red:hover{border-color:var(--r);background:rgba(239,68,68,0.08);color:var(--r);box-shadow:0 6px 20px rgba(239,68,68,0.15);}
+
+    /* stat pills */
+    .stat-row{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;animation:fu .7s ease .5s both;}
+    .sp{background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:10px 16px;text-align:center;min-width:80px;transition:all .25s;}
+    .sp:hover{border-color:rgba(0,198,255,.3);background:rgba(0,198,255,.06);transform:translateY(-3px);}
+    .sp-val{font-family:var(--fh);font-size:20px;font-weight:900;background:linear-gradient(90deg,var(--c),var(--g));-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+    .sp-label{font-size:10px;color:#475569;margin-top:2px;letter-spacing:.8px;text-transform:uppercase;}
+
+    /* statusbar */
+    #statusbar{height:34px;flex-shrink:0;background:rgba(0,0,0,0.7);backdrop-filter:blur(12px);border-top:1px solid rgba(0,198,255,0.08);display:flex;align-items:center;padding:0 20px;gap:24px;}
+    .sb{display:flex;align-items:center;gap:6px;font-size:11px;color:#475569;letter-spacing:.4px;}
+    .sd{width:5px;height:5px;border-radius:50%;}
+    .sd.live{background:var(--g);animation:bl 1.5s infinite;}
+    .sd.on{background:var(--c);}
+    .sb-v{color:#64748b;font-weight:600;}
+
+    @keyframes fu{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:translateY(0)}}
+
+    @media(max-width:600px){
+      html,body{overflow:auto;}
+      #app{position:relative;height:auto;}
+      #main{padding:30px 16px 20px;}
+      .hero{padding-bottom:20px;}
+      .top-links .tl:not(.solid){display:none;}
+      #statusbar{display:none;}
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="bg"></canvas>
+<div id="scanlines"></div>
+
+<div id="app">
+
+  <!-- Topbar -->
+  <div id="topbar">
+    <a class="brand" href="/landing">
+      <span class="brand-bolt">⚡</span>
+      <span class="brand-name">VOLTIQ</span>
+    </a>
+    <div class="top-links">
+      <a class="tl" href="/">🏠 Home</a>
+      <a class="tl" href="/history">📋 History</a>
+      <a class="tl" href="/compare">⚖ Compare</a>
+      <a class="tl" href="/instructions">◉ Guide</a>
+      <a class="tl" href="/login">🔑 Login</a>
+      <a class="tl solid" href="/register">Get Started →</a>
+    </div>
+  </div>
+
+  <!-- Main center -->
+  <div id="main">
+    <div class="hero">
+
+      <div class="badge"><span class="bdot"></span> AI-Powered · LightGBM Model</div>
+
+      <h1 class="hero-title">
+        <span class="hl1">Know Your</span>
+        <span class="hl2">Battery's Future</span>
+      </h1>
+
+      <p class="hero-sub">
+        VOLTIQ predicts your EV battery's remaining life, health score,
+        and resale value in seconds — powered by machine learning.
+      </p>
+
+      <!-- Main action buttons -->
+      <div class="hero-btns">
+        <a href="/" class="hbtn hbtn-primary">⚡ Start Scan</a>
+        <a href="/login" class="hbtn hbtn-secondary">🔑 Sign In</a>
+      </div>
+
+      <!-- Page nav buttons -->
+      <div class="page-nav">
+        <a href="/history"      class="pnav cyan">📋 History</a>
+        <a href="/compare"      class="pnav green">⚖ Compare</a>
+        <a href="/instructions" class="pnav yellow">◉ Guide</a>
+        <a href="/register"     class="pnav red">🚀 Register</a>
+      </div>
+
+      <!-- Stats -->
+      <div class="stat-row">
+        <div class="sp"><div class="sp-val" id="sv1">0</div><div class="sp-label">Accuracy %</div></div>
+        <div class="sp"><div class="sp-val" id="sv2">0</div><div class="sp-label">Max Cycles</div></div>
+        <div class="sp"><div class="sp-val" id="sv3">0</div><div class="sp-label">Inputs</div></div>
+        <div class="sp"><div class="sp-val" id="sv4">0</div><div class="sp-label">Sec / Result</div></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Status bar -->
+  <div id="statusbar">
+    <div class="sb"><span class="sd live"></span> System <span class="sb-v">Online</span></div>
+    <div class="sb"><span class="sd on"></span> Model <span class="sb-v">LightGBM v1</span></div>
+    <div class="sb"><span class="sd on"></span> DB <span class="sb-v">SQLite</span></div>
+    <div class="sb"><span class="sd on"></span> API <span class="sb-v">REST /api/predict</span></div>
+    <div class="sb" style="margin-left:auto"><span class="sb-v" id="clock">--:--:--</span></div>
+  </div>
+
+</div>
+
+<script>
+// Particles
+const canvas = document.getElementById('bg');
+const ctx = canvas.getContext('2d');
+function resize(){canvas.width=window.innerWidth;canvas.height=window.innerHeight;}
+resize(); window.addEventListener('resize',resize);
+
+let mx=window.innerWidth/2, my=window.innerHeight/2;
+document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;});
+
+const pts=Array.from({length:110},()=>({
+  x:Math.random()*window.innerWidth, y:Math.random()*window.innerHeight,
+  r:Math.random()*1.8+0.3,
+  dx:(Math.random()-.5)*.35, dy:(Math.random()-.5)*.35,
+  a:Math.random()*.5+.15,
+  col:Math.random()>.5?'0,198,255':'34,197,94',
+  bx:0, by:0
+}));
+pts.forEach(p=>{p.bx=p.x;p.by=p.y;});
+
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  pts.forEach(p=>{
+    const dx=p.x-mx, dy=p.y-my, dist=Math.hypot(dx,dy);
+    if(dist<150&&dist>0){
+      const f=(150-dist)/150;
+      p.x+=(dx/dist)*f*4; p.y+=(dy/dist)*f*4;
+    } else {
+      p.x+=(p.bx-p.x)*.012; p.y+=(p.by-p.y)*.012;
+    }
+    p.bx+=p.dx; p.by+=p.dy;
+    if(p.bx<0||p.bx>canvas.width) p.dx*=-1;
+    if(p.by<0||p.by>canvas.height) p.dy*=-1;
+    const near=Math.max(0,1-Math.hypot(p.x-mx,p.y-my)/180);
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fillStyle=`rgba(${p.col},${p.a+near*.5})`;
+    if(near>.3){ctx.shadowBlur=10*near;ctx.shadowColor=`rgba(${p.col},.8)`;}
+    else ctx.shadowBlur=0;
+    ctx.fill(); ctx.shadowBlur=0;
+  });
+  for(let i=0;i<pts.length;i++) for(let j=i+1;j<pts.length;j++){
+    const d=Math.hypot(pts[i].x-pts[j].x,pts[i].y-pts[j].y);
+    if(d<110){
+      const mid=[( pts[i].x+pts[j].x)/2,(pts[i].y+pts[j].y)/2];
+      const prox=Math.max(0,1-Math.hypot(mid[0]-mx,mid[1]-my)/200);
+      const al=(0.05+prox*.3)*(1-d/110);
+      ctx.beginPath(); ctx.moveTo(pts[i].x,pts[i].y); ctx.lineTo(pts[j].x,pts[j].y);
+      ctx.strokeStyle=prox>.15?`rgba(0,198,255,${al})`:`rgba(34,197,94,${al*.5})`;
+      ctx.lineWidth=prox>.15?1:0.4; ctx.stroke();
+    }
+  }
+  requestAnimationFrame(draw);
+}
+draw();
+
+// Count-up
+function countUp(el,target,dur){
+  const s=performance.now();
+  const f=n=>{
+    const p=Math.min((n-s)/dur,1), e=1-Math.pow(1-p,3);
+    el.textContent=Math.floor(e*target);
+    if(p<1) requestAnimationFrame(f); else el.textContent=target;
+  };
+  requestAnimationFrame(f);
+}
+setTimeout(()=>{
+  countUp(document.getElementById('sv1'),98,1800);
+  countUp(document.getElementById('sv2'),1500,2000);
+  countUp(document.getElementById('sv3'),5,800);
+  countUp(document.getElementById('sv4'),3,600);
+},500);
+
+// Clock
+function tick(){document.getElementById('clock').textContent=new Date().toLocaleTimeString('en-GB');}
+tick(); setInterval(tick,1000);
+</script>
+</body>
+</html>

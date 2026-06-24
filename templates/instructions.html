@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="instruction-page">
+  <div class="instr-hero">
+    <div class="hero-badge"><span class="badge-dot"></span> User Guide</div>
+    <h1 class="instruction-title">How to Use VOLTIQ</h1>
+    <p class="instruction-desc">A step-by-step guide to diagnosing your EV battery health using our AI-powered prediction engine.</p>
+  </div>
+  <div class="instruction-grid">
+    <div class="instruction-card fade-in-up" style="animation-delay:.0s">
+      <div class="instr-card-top"><div class="instr-num">01</div><div class="instr-icon">🔄</div></div>
+      <h3>Cycle Count</h3><p class="instr-desc">Total number of full charge and discharge cycles completed.</p>
+      <ul><li>Check your EV's BMS or diagnostics app</li><li>Typical new battery starts at 0</li><li>Most EV batteries last 500–1500 cycles</li></ul>
+    </div>
+    <div class="instruction-card fade-in-up" style="animation-delay:.1s">
+      <div class="instr-card-top"><div class="instr-num">02</div><div class="instr-icon">⚡</div></div>
+      <h3>Cell Voltage</h3><p class="instr-desc">Measured voltage of an individual battery cell in volts.</p>
+      <ul><li>Healthy Li-ion: 3.6V – 4.2V</li><li>Below 3.0V = deep discharge</li><li>Use a multimeter or BMS readout</li></ul>
+    </div>
+    <div class="instruction-card fade-in-up" style="animation-delay:.2s">
+      <div class="instr-card-top"><div class="instr-num">03</div><div class="instr-icon">🌡</div></div>
+      <h3>Temperature</h3><p class="instr-desc">Battery operating temperature at the time of measurement.</p>
+      <ul><li>Ideal range: 20°C – 35°C</li><li>Above 45°C = accelerated degradation</li><li>Below 0°C reduces effective capacity</li></ul>
+    </div>
+    <div class="instruction-card fade-in-up" style="animation-delay:.3s">
+      <div class="instr-card-top"><div class="instr-num">04</div><div class="instr-icon">🔋</div></div>
+      <h3>Capacity (Ah)</h3><p class="instr-desc">Current measurable charge capacity in amp-hours.</p>
+      <ul><li>Compare with original rated capacity</li><li>2Ah → 1.7Ah = 85% capacity retention</li><li>Measure via full charge/discharge test</li></ul>
+    </div>
+    <div class="instruction-card fade-in-up" style="animation-delay:.4s">
+      <div class="instr-card-top"><div class="instr-num">05</div><div class="instr-icon">💯</div></div>
+      <h3>State of Health (%)</h3><p class="instr-desc">Initial SOH estimate — VOLTIQ refines it automatically.</p>
+      <ul><li>SOH = (current capacity / rated) × 100</li><li>Above 80%: healthy battery</li><li>Below 60%: replacement recommended</li></ul>
+    </div>
+    <div class="instruction-card fade-in-up" style="animation-delay:.5s">
+      <div class="instr-card-top"><div class="instr-num">06</div><div class="instr-icon">📊</div></div>
+      <h3>Reading Results</h3><p class="instr-desc">Your dashboard shows four key outputs after prediction:</p>
+      <ul><li><span class="good">●</span> SOH % — adjusted health score</li><li><span class="accent">●</span> RUL — cycles before retirement</li><li><span class="yellow">●</span> ₹ Value — estimated resale price</li><li><span class="red">●</span> Alerts — health and temp warnings</li></ul>
+    </div>
+  </div>
+  <div class="instr-cta fade-in-up" style="animation-delay:.6s">
+    <a href="/" class="predict-btn"><span>⚡ Start Prediction →</span><div class="btn-glow"></div></a>
+  </div>
+</div>
+<script>
+const obs=new IntersectionObserver(e=>e.forEach(x=>{if(x.isIntersecting)x.target.classList.add('visible')}),{threshold:.1});
+document.querySelectorAll('.fade-in-up').forEach(el=>obs.observe(el));
+</script>
+{% endblock %}

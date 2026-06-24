@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="dashboard-container">
+
+  <div class="dash-header">
+    <div>
+      <h2 class="dash-title">Prediction History</h2>
+      <div class="dash-sub">All your past battery scans</div>
+    </div>
+    <a href="/" class="action-btn">🔄 New Scan</a>
+  </div>
+
+  {% if predictions %}
+  <div class="history-table-wrap fade-in-up visible">
+    <table class="history-table">
+      <thead>
+        <tr>
+          <th>Battery</th><th>Date</th><th>SOH</th><th>RUL</th><th>Value</th><th>Alert</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in predictions %}
+        <tr class="history-row" onclick="window.location='/history/{{ p.id }}'">
+          <td><span class="batt-name">🔋 {{ p.battery_name }}</span></td>
+          <td class="date-cell">{{ p.created_at.strftime('%d %b %Y') }}<br><small>{{ p.created_at.strftime('%H:%M') }}</small></td>
+          <td>
+            <span class="soh-pill {% if p.soh > 80 %}good{% elif p.soh > 60 %}moderate{% else %}critical{% endif %}">
+              {{ p.soh }}%
+            </span>
+          </td>
+          <td>{{ p.rul|round(0)|int }} cycles</td>
+          <td>₹ {{ p.price|round(0)|int|format_number if format_number is defined else p.price }}</td>
+          <td><span class="alert-mini">{{ p.alert }}</span></td>
+          <td class="action-cell" onclick="event.stopPropagation()">
+            <a href="/history/{{ p.id }}" class="tbl-btn view">👁 View</a>
+            <a href="/report/{{ p.id }}" class="tbl-btn pdf">📄 PDF</a>
+            <form action="/history/delete/{{ p.id }}" method="POST" style="display:inline" onsubmit="return confirm('Delete this prediction?')">
+              <button type="submit" class="tbl-btn del">🗑</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- SOH trend chart for all scans -->
+  {% if predictions|length > 1 %}
+  <div class="chart-card fade-in-up" style="animation-delay:.3s; margin-top:24px;">
+    <div class="chart-header"><span>📉</span><h4>SOH Over Time</h4><span class="chart-tag">All Batteries</span></div>
+    <div class="chart-wrap"><canvas id="historyChart"></canvas></div>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    const labels = [{% for p in predictions|reverse %}"{{ p.created_at.strftime('%d %b') }}"{% if not loop.last %},{% endif %}{% endfor %}];
+    const sohData = [{% for p in predictions|reverse %}{{ p.soh }}{% if not loop.last %},{% endif %}{% endfor %}];
+    const rulData = [{% for p in predictions|reverse %}{{ p.rul }}{% if not loop.last %},{% endif %}{% endfor %}];
+    const c = document.getElementById('historyChart').getContext('2d');
+    const g1 = c.createLinearGradient(0,0,0,280); g1.addColorStop(0,'rgba(34,197,94,0.4)'); g1.addColorStop(1,'rgba(34,197,94,0)');
+    const g2 = c.createLinearGradient(0,0,0,280); g2.addColorStop(0,'rgba(0,198,255,0.4)'); g2.addColorStop(1,'rgba(0,198,255,0)');
+    new Chart(document.getElementById('historyChart'),{
+      type:'line',
+      data:{labels,datasets:[
+        {label:'SOH (%)',data:sohData,borderColor:'#22c55e',backgroundColor:g1,fill:true,tension:.4,pointRadius:5,pointBackgroundColor:'#22c55e'},
+        {label:'RUL (cycles/10)',data:rulData.map(v=>v/10),borderColor:'#00c6ff',backgroundColor:g2,fill:true,tension:.4,pointRadius:5,pointBackgroundColor:'#00c6ff'}
+      ]},
+      options:{responsive:true,animation:{duration:1200},
+        plugins:{legend:{labels:{color:'#e2e8f0',font:{family:'Rajdhani',size:13}}},
+          tooltip:{backgroundColor:'rgba(15,17,23,0.95)',borderColor:'rgba(0,198,255,0.4)',borderWidth:1,titleColor:'#00c6ff',bodyColor:'#e2e8f0',padding:10}},
+        scales:{x:{ticks:{color:'#94a3b8'},grid:{color:'rgba(255,255,255,0.05)'}},y:{ticks:{color:'#94a3b8'},grid:{color:'rgba(255,255,255,0.05)'}}}}
+    });
+    const obs=new IntersectionObserver(e=>e.forEach(x=>{if(x.isIntersecting)x.target.classList.add('visible')}),{threshold:.1});
+    document.querySelectorAll('.fade-in-up').forEach(el=>obs.observe(el));
+  </script>
+  {% endif %}
+
+  {% else %}
+  <div class="empty-state fade-in-up visible">
+    <div class="empty-icon">🔋</div>
+    <h3>No predictions yet</h3>
+    <p>Run your first battery health scan to see history here.</p>
+    <a href="/" class="predict-btn" style="display:inline-flex;margin-top:20px;">⚡ Start Scanning</a>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

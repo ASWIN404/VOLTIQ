@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>VOLTIQ - EV Battery Intelligence</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<canvas id="bg"></canvas>
+<div class="scanline"></div>
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+<div class="orb orb-3"></div>
+
+<!-- Toast Container -->
+<div class="toast-container" id="toastContainer">
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, message in messages %}
+  <div class="toast-item toast-{{ category }}">
+    <span class="toast-icon">{% if category == 'success' %}✅{% elif category == 'error' %}❌{% else %}ℹ{% endif %}</span>
+    <span class="toast-msg">{{ message }}</span>
+    <button class="toast-close" onclick="this.parentElement.remove()">✕</button>
+  </div>
+  {% endfor %}
+{% endwith %}
+</div>
+
+<nav class="custom-navbar">
+  <div class="nav-inner">
+    <a class="brand-logo" href="/">
+      <div class="logo-bolt">⚡</div>
+      <div class="logo-text-wrap">
+        <span class="logo-main">VOLTIQ</span>
+        <span class="logo-sub">EV Battery Intelligence</span>
+      </div>
+    </a>
+
+    <div class="nav-links">
+      <a class="nav-pill {% if request.endpoint == 'home' %}active{% endif %}" href="/">⌂ Home</a>
+      <a class="nav-pill {% if request.endpoint == 'history' %}active{% endif %}" href="/history">📋 History</a>
+      <a class="nav-pill {% if request.endpoint == 'compare' %}active{% endif %}" href="/compare">⚖ Compare</a>
+      <a class="nav-pill {% if request.endpoint == 'instructions' %}active{% endif %}" href="/instructions">◉ Guide</a>
+      {% if current_user.is_authenticated %}
+      <div class="user-menu">
+        <div class="user-pill">👤 {{ current_user.username }}</div>
+        <div class="user-dropdown">
+          <a href="/logout">🚪 Logout</a>
+        </div>
+      </div>
+      {% else %}
+      <a class="nav-pill" href="/login">🔑 Login</a>
+      {% endif %}
+      <button class="theme-toggle" id="themeToggle" title="Toggle theme">🌙</button>
+    </div>
+  </div>
+</nav>
+
+<div class="main-content">
+  {% block content %}{% endblock %}
+</div>
+
+<script>
+// Particles
+const canvas = document.getElementById('bg');
+const ctx = canvas.getContext('2d');
+function resize(){canvas.width=window.innerWidth;canvas.height=window.innerHeight;}
+resize(); window.addEventListener('resize',resize);
+
+let mx=window.innerWidth/2, my=window.innerHeight/2;
+document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;});
+
+const pts=Array.from({length:110},()=>({
+  x:Math.random()*window.innerWidth, y:Math.random()*window.innerHeight,
+  r:Math.random()*1.8+0.3,
+  dx:(Math.random()-.5)*.35, dy:(Math.random()-.5)*.35,
+  a:Math.random()*.5+.15,
+  col:Math.random()>.5?'0,198,255':'34,197,94',
+  bx:0, by:0
+}));
+pts.forEach(p=>{p.bx=p.x;p.by=p.y;});
+
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  pts.forEach(p=>{
+    const dx=p.x-mx, dy=p.y-my, dist=Math.hypot(dx,dy);
+    if(dist<150&&dist>0){
+      const f=(150-dist)/150;
+      p.x+=(dx/dist)*f*4; p.y+=(dy/dist)*f*4;
+    } else {
+      p.x+=(p.bx-p.x)*.012; p.y+=(p.by-p.y)*.012;
+    }
+    p.bx+=p.dx; p.by+=p.dy;
+    if(p.bx<0||p.bx>canvas.width) p.dx*=-1;
+    if(p.by<0||p.by>canvas.height) p.dy*=-1;
+    const near=Math.max(0,1-Math.hypot(p.x-mx,p.y-my)/180);
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fillStyle=`rgba(${p.col},${p.a+near*.5})`;
+    if(near>.3){ctx.shadowBlur=10*near;ctx.shadowColor=`rgba(${p.col},.8)`;}
+    else ctx.shadowBlur=0;
+    ctx.fill(); ctx.shadowBlur=0;
+  });
+  for(let i=0;i<pts.length;i++) for(let j=i+1;j<pts.length;j++){
+    const d=Math.hypot(pts[i].x-pts[j].x,pts[i].y-pts[j].y);
+    if(d<110){
+      const mid=[(pts[i].x+pts[j].x)/2,(pts[i].y+pts[j].y)/2];
+      const prox=Math.max(0,1-Math.hypot(mid[0]-mx,mid[1]-my)/200);
+      const al=(0.05+prox*.3)*(1-d/110);
+      ctx.beginPath(); ctx.moveTo(pts[i].x,pts[i].y); ctx.lineTo(pts[j].x,pts[j].y);
+      ctx.strokeStyle=prox>.15?`rgba(0,198,255,${al})`:`rgba(34,197,94,${al*.5})`;
+      ctx.lineWidth=prox>.15?1:0.4; ctx.stroke();
+    }
+  }
+  requestAnimationFrame(draw);
+}
+draw();
+
+// Theme toggle
+const toggle = document.getElementById('themeToggle');
+const saved = localStorage.getItem('voltiq-theme') || 'dark';
+document.documentElement.setAttribute('data-theme', saved);
+toggle.textContent = saved === 'dark' ? '🌙' : '☀️';
+toggle.addEventListener('click', () => {
+  const t = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', t);
+  localStorage.setItem('voltiq-theme', t);
+  toggle.textContent = t === 'dark' ? '🌙' : '☀️';
+});
+
+// Auto-dismiss toasts
+document.querySelectorAll('.toast-item').forEach(t => {
+  setTimeout(() => t.style.opacity = '0', 3500);
+  setTimeout(() => t.remove(), 4000);
+});
+
+// Intersection observer for animations
+const obs = new IntersectionObserver(entries => {
+  entries.forEach(e => { if(e.isIntersecting) e.target.classList.add('visible'); });
+}, {threshold: 0.1});
+document.querySelectorAll('.fade-in-up').forEach(el => obs.observe(el));
+</script>
+</body>
+</html>

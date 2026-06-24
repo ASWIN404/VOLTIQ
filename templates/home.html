@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="home-container">
+
+  <div class="hero-section">
+    <div class="hero-badge"><span class="badge-dot"></span> AI-Powered Analysis</div>
+    <h1 class="hero-title">
+      <span class="title-line">EV Battery</span>
+      <span class="title-line accent-line">Health Prediction</span>
+    </h1>
+    <p class="hero-desc">Enter your battery parameters for instant AI-driven diagnostics and resale valuation.</p>
+  </div>
+
+  <form action="/predict" method="POST" id="predictForm">
+
+    <!-- Battery name -->
+    <div class="battery-name-row">
+      <div class="input-icon">🏷</div>
+      <input type="text" name="battery_name" placeholder="Battery name (e.g. Tesla Model 3)" class="battery-name-input" maxlength="60">
+    </div>
+
+    <!-- Step wizard progress -->
+    <div class="stepper">
+      <div class="stepper-track">
+        <div class="stepper-fill" id="stepperFill"></div>
+      </div>
+      <div class="stepper-labels">
+        <span>Cycle</span><span>Voltage</span><span>Temp</span><span>Capacity</span><span>SOH</span>
+      </div>
+    </div>
+
+    <div class="input-vertical">
+
+      <div class="input-card" id="card-0">
+        <div class="input-icon">🔄</div>
+        <div class="input-body">
+          <label>Charge Cycle Count</label>
+          <div class="slider-input-wrap">
+            <input type="range" class="slider" min="0" max="2000" step="1" value="350" id="slider-cycle" oninput="syncSlider('cycle',this.value)">
+            <input type="number" name="cycle" id="num-cycle" placeholder="e.g. 350" min="0" max="5000" required autocomplete="off" oninput="syncNum('cycle',this.value)">
+          </div>
+          <span class="input-hint">Number of full charge/discharge cycles completed</span>
+          <span class="error-msg" id="err-cycle"></span>
+        </div>
+      </div>
+
+      <div class="input-card" id="card-1">
+        <div class="input-icon">⚡</div>
+        <div class="input-body">
+          <label>Cell Voltage (V)</label>
+          <div class="slider-input-wrap">
+            <input type="range" class="slider" min="2.5" max="4.5" step="0.01" value="3.75" id="slider-voltage" oninput="syncSlider('voltage',this.value)">
+            <input type="number" step="0.01" name="voltage" id="num-voltage" placeholder="e.g. 3.75" min="2.5" max="4.5" required autocomplete="off" oninput="syncNum('voltage',this.value)">
+          </div>
+          <span class="input-hint">Valid range: 2.5V – 4.5V</span>
+          <span class="error-msg" id="err-voltage"></span>
+        </div>
+      </div>
+
+      <div class="input-card" id="card-2">
+        <div class="input-icon">🌡</div>
+        <div class="input-body">
+          <label>Battery Temperature (°C)</label>
+          <div class="slider-input-wrap">
+            <input type="range" class="slider" min="-20" max="80" step="0.1" value="28" id="slider-temperature" oninput="syncSlider('temperature',this.value)">
+            <input type="number" step="0.1" name="temperature" id="num-temperature" placeholder="e.g. 28.5" min="-20" max="80" required autocomplete="off" oninput="syncNum('temperature',this.value)">
+          </div>
+          <span class="input-hint">Valid range: -20°C – 80°C</span>
+          <span class="error-msg" id="err-temperature"></span>
+        </div>
+      </div>
+
+      <div class="input-card" id="card-3">
+        <div class="input-icon">🔋</div>
+        <div class="input-body">
+          <label>Battery Capacity (Ah)</label>
+          <div class="slider-input-wrap">
+            <input type="range" class="slider" min="0.5" max="5" step="0.01" value="1.85" id="slider-capacity" oninput="syncSlider('capacity',this.value)">
+            <input type="number" step="0.01" name="capacity" id="num-capacity" placeholder="e.g. 1.85" min="0.5" max="5" required autocomplete="off" oninput="syncNum('capacity',this.value)">
+          </div>
+          <span class="input-hint">Valid range: 0.5Ah – 5.0Ah</span>
+          <span class="error-msg" id="err-capacity"></span>
+        </div>
+      </div>
+
+      <div class="input-card" id="card-4">
+        <div class="input-icon">💯</div>
+        <div class="input-body">
+          <label>State of Health (%)</label>
+          <div class="slider-input-wrap">
+            <input type="range" class="slider" min="0" max="100" step="0.1" value="87" id="slider-soh" oninput="syncSlider('soh',this.value)">
+            <input type="number" step="0.1" name="soh" id="num-soh" placeholder="e.g. 87.4" min="0" max="100" required autocomplete="off" oninput="syncNum('soh',this.value)">
+          </div>
+          <span class="input-hint">Current battery health as % of original capacity</span>
+          <span class="error-msg" id="err-soh"></span>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="predict-container">
+      <button class="predict-btn" type="submit" id="submitBtn">
+        <span class="btn-text">⚡ Predict Battery Health</span>
+        <span class="btn-loader" id="btnLoader" style="display:none;"><span class="spinner"></span> Analyzing...</span>
+        <div class="btn-glow"></div>
+      </button>
+    </div>
+
+  </form>
+</div>
+
+<script>
+// Sync slider ↔ number input
+function syncSlider(field, val) {
+  document.getElementById('num-'+field).value = val;
+  updateStepper();
+}
+function syncNum(field, val) {
+  const sl = document.getElementById('slider-'+field);
+  if(sl && val >= sl.min && val <= sl.max) sl.value = val;
+  updateStepper();
+}
+
+// Stepper fill based on filled fields
+function updateStepper() {
+  const fields = ['cycle','voltage','temperature','capacity','soh'];
+  const filled = fields.filter(f => document.getElementById('num-'+f).value).length;
+  document.getElementById('stepperFill').style.width = (filled/fields.length*100)+'%';
+}
+
+// Client-side validation
+const rules = {
+  cycle:       [0,5000,'Cycle must be 0–5000'],
+  voltage:     [2.5,4.5,'Voltage must be 2.5–4.5 V'],
+  temperature: [-20,80,'Temperature must be -20–80 °C'],
+  capacity:    [0.5,5.0,'Capacity must be 0.5–5.0 Ah'],
+  soh:         [0,100,'SOH must be 0–100 %']
+};
+document.getElementById('predictForm').addEventListener('submit', function(e) {
+  let valid = true;
+  Object.entries(rules).forEach(([f,[min,max,msg]]) => {
+    const val = parseFloat(document.getElementById('num-'+f).value);
+    const err = document.getElementById('err-'+f);
+    const card = document.getElementById('card-'+Object.keys(rules).indexOf(f));
+    if(isNaN(val) || val < min || val > max) {
+      err.textContent = msg; card.classList.add('error'); valid = false;
+    } else {
+      err.textContent = ''; card.classList.remove('error');
+    }
+  });
+  if(!valid) { e.preventDefault(); return; }
+  document.querySelector('.btn-text').style.display = 'none';
+  document.getElementById('btnLoader').style.display = 'inline-flex';
+});
+
+// Focus/fill effects
+document.querySelectorAll('.input-card input[type=number]').forEach(input => {
+  input.addEventListener('focus', () => input.closest('.input-card').classList.add('active'));
+  input.addEventListener('blur',  () => input.closest('.input-card').classList.remove('active'));
+  input.addEventListener('input', () => input.closest('.input-card').classList.toggle('filled', !!input.value));
+});
+
+// Init sliders to show default values
+['cycle','voltage','temperature','capacity','soh'].forEach(f => {
+  const sl = document.getElementById('slider-'+f);
+  if(sl) document.getElementById('num-'+f).value = '';
+});
+</script>
+{% endblock %}

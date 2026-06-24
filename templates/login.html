@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="auth-container">
+  <div class="auth-card fade-in-up visible">
+    <div class="auth-logo">⚡ VOLTIQ</div>
+    <h2 class="auth-title">Welcome Back</h2>
+    <p class="auth-sub">Sign in to access your battery intelligence dashboard</p>
+    <form action="/login" method="POST" class="auth-form">
+      <div class="auth-field">
+        <label>Username</label>
+        <input type="text" name="username" placeholder="Enter your username" required autocomplete="off">
+      </div>
+      <div class="auth-field">
+        <label>Password</label>
+        <input type="password" name="password" placeholder="Enter your password" required>
+      </div>
+      <button type="submit" class="predict-btn w-100">
+        <span>🔑 Sign In</span>
+        <div class="btn-glow"></div>
+      </button>
+    </form>
+    <p class="auth-switch">Don't have an account? <a href="/register">Create one →</a></p>
+  </div>
+</div>
+{% endblock %}
